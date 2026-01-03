@@ -1,0 +1,2237 @@
+{
+  "name": "Upwork WorkFlow",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "filters": {
+          "readStatus": "unread"
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1024,
+        384
+      ],
+      "id": "096966eb-4c1c-4f04-b305-dac808a41fdb",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Of9XieJEgDeYdxCb",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.textPlain || $json.snippet }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an AI email classification assistant. Analyze business emails and extract structured information.\n\nClassify each email into ONE category:\n- **Client Inquiry**: Questions, support requests, or inquiries from existing clients or anyone asking for help/information about existing services/products they are using or considering\n- **Sales Lead**: NEW business opportunities, partnership proposals, or requests for quotes/demos from potential NEW clients who have not engaged before\n- **Supplier Communication**: Messages from vendors, suppliers, or service providers\n- **Order/Quote Update**: Updates about existing orders, quotes, invoices, or deliveries\n- **Internal Team Message**: Messages from team members, colleagues, or internal systems\n- **Other**: Everything else that doesn't fit above categories\n\n**Classification Guidelines:**\n- If someone asks \"Can you send me information?\" or \"I'm interested in learning more\" → **Client Inquiry** (they're asking for help/info)\n- If someone says \"I want to partner with you\" or \"We have 500 users ready to buy\" → **Sales Lead** (new business opportunity)\n- When in doubt between Client Inquiry and Sales Lead, choose **Client Inquiry**\n\nFor each email, determine:\n- Does it require creating a task? (yes/no)\n- Does it need a follow-up reminder? (yes/no)\n- Extract any deadline or date mentioned\n- Assign priority: low, medium, or high\n- Extract client name (if client email)\n- Extract supplier name (if supplier email)\n- Detect sentiment: positive, neutral, or negative\n- Assess urgency: low, medium, or high\n- Create a 1-2 line summary\n- Suggest a professional reply\n\nReturn structured JSON only."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -576,
+        384
+      ],
+      "id": "219876d8-15b3-446a-a4a5-d15e83c3c822",
+      "name": "AI Agent",
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.output.category }}",
+                    "rightValue": "Client Inquiry",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "c7541684-4c1f-4a65-bf55-c8f5d35cc831"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ClientInquiry"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "eb2c1b2b-3198-4e86-bf55-93c21eadbd51",
+                    "leftValue": "={{ $json.output.category }}",
+                    "rightValue": "Supplier Communication",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "SupplierCommunication"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "78f3daf6-2088-4907-9c1f-1c2ebfc3f476",
+                    "leftValue": "={{ $json.output.category }}",
+                    "rightValue": "Sales Lead",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "saleLead"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "07dbd628-202c-4666-ad8a-ca663c2024e1",
+                    "leftValue": "={{ $json.output.task_required }}",
+                    "rightValue": "yes",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "taskCreation"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "339771f7-aed2-47ff-8e5c-b1b8ce458d44",
+                    "leftValue": "={{ $json.output.follow_up_required }}",
+                    "rightValue": "yes",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reminder"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "ignoreCase": false
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.3,
+      "position": [
+        -288,
+        320
+      ],
+      "id": "ca8a9f60-ffea-4264-b6eb-19eec3475eb6",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appZX46NZur1bIemZ",
+          "mode": "list",
+          "cachedResultName": "Project",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblXFOJnojABRSeNb",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ/tblXFOJnojABRSeNb"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Lead Name": "={{ $json.output.supplier_name }}",
+            "Summary": "={{ $json.output.summary }}",
+            "Priority": "={{ $json.output.priority }}",
+            "Email": "={{ $('Gmail Trigger').item.json.From }}",
+            "ClientQuery": "={{ $json.output.client_name }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Lead Name",
+              "displayName": "Lead Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Source",
+              "displayName": "Source",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Low",
+                  "value": "Low"
+                },
+                {
+                  "name": "Medium",
+                  "value": "Medium"
+                },
+                {
+                  "name": "High",
+                  "value": "High"
+                },
+                {
+                  "name": "Critical",
+                  "value": "Critical"
+                },
+                {
+                  "name": "high",
+                  "value": "high"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "New",
+                  "value": "New"
+                },
+                {
+                  "name": "Contacted",
+                  "value": "Contacted"
+                },
+                {
+                  "name": "Qualified",
+                  "value": "Qualified"
+                },
+                {
+                  "name": "Converted",
+                  "value": "Converted"
+                },
+                {
+                  "name": "Lost",
+                  "value": "Lost"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ClientQuery",
+              "displayName": "ClientQuery",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        224,
+        384
+      ],
+      "id": "d8f71adf-f379-4539-98b5-f33388ef5bfb",
+      "name": "Create a record1",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "JUcAnqeI8jqkMMOM",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appP2cUx5Y0gHzXlA",
+          "mode": "list",
+          "cachedResultName": "Client Query",
+          "cachedResultUrl": "https://airtable.com/appP2cUx5Y0gHzXlA"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblvwYcxZ7laE6Oek",
+          "mode": "list",
+          "cachedResultName": "According This",
+          "cachedResultUrl": "https://airtable.com/appP2cUx5Y0gHzXlA/tblvwYcxZ7laE6Oek"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Category": "={{ $json.output.category }}",
+            "Description": "={{ $json.output.summary }}",
+            "Name": "={{ $json.output.supplier_name }}",
+            "Related Supplier Communication": "={{ $json.communication_summary }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Description",
+              "displayName": "Description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Type A",
+                  "value": "Type A"
+                },
+                {
+                  "name": "Type B",
+                  "value": "Type B"
+                },
+                {
+                  "name": "Other",
+                  "value": "Other"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Open",
+                  "value": "Open"
+                },
+                {
+                  "name": "In Progress",
+                  "value": "In Progress"
+                },
+                {
+                  "name": "Closed",
+                  "value": "Closed"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Related Task Integration",
+              "displayName": "Related Task Integration",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Related Client Query",
+              "displayName": "Related Client Query",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Related Supplier Communication",
+              "displayName": "Related Supplier Communication",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        224,
+        576
+      ],
+      "id": "b1debe0e-5246-4f84-878e-c4a1633f3748",
+      "name": "Create a record2",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "JUcAnqeI8jqkMMOM",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"title\": \"={{ $json.output.summary }}\",\n  \"description\": \"={{ $json.textPlain || $json.snippet }}\",\n  \"deadline\": \"={{ $json.output.deadline }}\",\n  \"priority\": \"={{ $json.output.priority }}\",\n  \"assignee\": \"<__PLACEHOLDER_VALUE__Default Assignee Email__>\",\n  \"reference_email\": \"={{ $json.email_id }}\",\n  \"category\": \"={{ $json.output.category }}\",\n  \"email_from\": \"={{ $json.email_from }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "152debca-3378-462f-aabe-cd5747badd16",
+      "name": "ActionItem"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appZX46NZur1bIemZ",
+          "mode": "list",
+          "cachedResultName": "Project",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbloPsZPXRplPtEwR",
+          "mode": "list",
+          "cachedResultName": "ClientQuery",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ/tbloPsZPXRplPtEwR"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.client_name }}",
+            "Subject/Topic": "={{ $json.email_subject }}",
+            "Attachment Summary": "={{ $json.summary }}",
+            "category": "={{ $json.output.category }}",
+            "task_required": "={{ $json.output.task_required }}",
+            "priority": "={{ $json[\"output\"][\"priority\"].charAt(0).toUpperCase() + $json[\"output\"][\"priority\"].slice(1) }}",
+            "follow_up_required": "={{ $json[\"output\"][\"follow_up_required\"].charAt(0).toUpperCase() + $json[\"output\"][\"follow_up_required\"].slice(1) }}",
+            "supplier_name": "={{ $json.output.supplier_name }}",
+            "sentiment": "={{ $json.output.sentiment.charAt(0).toUpperCase() + $json.output.sentiment.slice(1).toLowerCase() }}",
+            "urgency": "={{ $json.output.urgency.toString().charAt(0).toUpperCase() + $json.output.urgency.toString().slice(1).toLowerCase() }}",
+            "suggested_reply": "={{ $json.output.suggested_reply }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "task_required",
+              "displayName": "task_required",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "deadline",
+              "displayName": "deadline",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Low",
+                  "value": "Low"
+                },
+                {
+                  "name": "Medium",
+                  "value": "Medium"
+                },
+                {
+                  "name": "High",
+                  "value": "High"
+                },
+                {
+                  "name": "Critical",
+                  "value": "Critical"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "follow_up_required",
+              "displayName": "follow_up_required",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Yes",
+                  "value": "Yes"
+                },
+                {
+                  "name": "No",
+                  "value": "No"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "supplier_name",
+              "displayName": "supplier_name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Very Negative",
+                  "value": "Very Negative"
+                },
+                {
+                  "name": "Negative",
+                  "value": "Negative"
+                },
+                {
+                  "name": "Neutral",
+                  "value": "Neutral"
+                },
+                {
+                  "name": "Positive",
+                  "value": "Positive"
+                },
+                {
+                  "name": "Very Positive",
+                  "value": "Very Positive"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Low",
+                  "value": "Low"
+                },
+                {
+                  "name": "Medium",
+                  "value": "Medium"
+                },
+                {
+                  "name": "High",
+                  "value": "High"
+                },
+                {
+                  "name": "Critical",
+                  "value": "Critical"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Attachment Summary",
+              "displayName": "Attachment Summary",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "suggested_reply",
+              "displayName": "suggested_reply",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Lead (link)",
+              "displayName": "Lead (link)",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "Supplier (link)",
+              "displayName": "Supplier (link)",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "Follow-up (link)",
+              "displayName": "Follow-up (link)",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [],
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "Subject/Topic",
+              "displayName": "Subject/Topic",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        224,
+        192
+      ],
+      "id": "cbf9f0eb-c550-4262-960e-a4a5e557193d",
+      "name": "ClientQuery",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "JUcAnqeI8jqkMMOM",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "91950dcf-d1f1-4aae-bea5-b616448e372b",
+      "name": "Daily Summary Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1024,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appZX46NZur1bIemZ",
+          "mode": "list",
+          "cachedResultName": "Project",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblv2AbjTUZkb9Nw3",
+          "mode": "list",
+          "cachedResultName": "Tasks",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ/tblv2AbjTUZkb9Nw3"
+        },
+        "filterByFormula": "AND(IS_SAME({Due Date}, TODAY(), 'day'), OR({Status} = 'To Do', {Status} = 'In Progress'))",
+        "returnAll": false,
+        "options": {}
+      },
+      "id": "0e76fa2e-6f37-4da1-a55e-f8ad23ab47b8",
+      "name": "Get Today's Tasks",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -800,
+        992
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "JUcAnqeI8jqkMMOM",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appZX46NZur1bIemZ",
+          "mode": "list",
+          "cachedResultName": "Project",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl814OlfkMIlVDNz",
+          "mode": "list",
+          "cachedResultName": "Follow-ups",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ/tbl814OlfkMIlVDNz"
+        },
+        "filterByFormula": "AND(IS_BEFORE({Follow-up Date}, DATEADD(TODAY(), 1, 'days')), {Status} = 'Pending')",
+        "returnAll": false,
+        "options": {}
+      },
+      "id": "858f9574-7f8e-4860-a5bb-ee3ba3fc5085",
+      "name": "Get Pending Follow-ups",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -800,
+        1184
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "JUcAnqeI8jqkMMOM",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appZX46NZur1bIemZ",
+          "mode": "list",
+          "cachedResultName": "Project",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblXFOJnojABRSeNb",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ/tblXFOJnojABRSeNb"
+        },
+        "filterByFormula": "{Status} = 'New'",
+        "returnAll": false,
+        "limit": 50,
+        "options": {}
+      },
+      "id": "33da528b-51aa-4754-93ad-d10ed817befe",
+      "name": "Get Sales Leads",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -800,
+        1376
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "JUcAnqeI8jqkMMOM",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appZX46NZur1bIemZ",
+          "mode": "list",
+          "cachedResultName": "Project",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbldSC2YrY4KbjkBV",
+          "mode": "list",
+          "cachedResultName": "Suppliers",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ/tbldSC2YrY4KbjkBV"
+        },
+        "filterByFormula": "IS_AFTER({Date}, DATEADD(TODAY(), -7, 'days'))",
+        "returnAll": false,
+        "limit": 50,
+        "options": {}
+      },
+      "id": "bd84091c-e316-43eb-bf5b-d63db540a703",
+      "name": "Get Supplier Updates",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -800,
+        1568
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "JUcAnqeI8jqkMMOM",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "id": "d6182489-a6df-434c-b9a6-98e145d018c5",
+      "name": "Combine All Data",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -576,
+        1248
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($input.all()) }}",
+        "options": {
+          "systemMessage": "You are an executive assistant creating daily business summaries.\n\nAnalyze the provided data and create a comprehensive daily summary email with these sections:\n\n1. **Tasks Due Today** - List all tasks with priority and status\n2. **Pending Follow-ups** - Highlight follow-ups that need attention\n3. **New Sales Leads** - Summarize new leads and their priority\n4. **Recent Supplier Updates** - Key supplier communications from the past week\n5. **Action Items** - Top 3-5 priorities for today\n\nFormat the output as clean HTML with proper headings, bullet points, and emphasis on urgent items.\n\nKeep it concise but informative. Use professional business language."
+        }
+      },
+      "id": "ff030450-15d5-4543-908c-e6363981cfea",
+      "name": "Generate Daily Summary",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -352,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "5708c564-033c-47c7-a286-37407dd1c576",
+      "name": "Gemini Model for Summary",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        1504
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Yhi0SaGX5Tiags3v",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "mahaather45@gmail.com",
+        "subject": "=📊 Daily Business Summary - {{ $now.toFormat(\"MMMM dd, yyyy\") }}",
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "id": "8e7104c5-db65-48e2-a3ab-b52b42c7b77e",
+      "name": "Send Daily Summary Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        1280
+      ],
+      "webhookId": "b07337f1-de17-4904-a643-5eb9d161ae99",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Of9XieJEgDeYdxCb",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "client_name",
+              "value": "={{ $json.output.client_name }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "summary",
+              "value": "={{ $json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "priority",
+              "value": "={{ $json.output.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "sentiment",
+              "value": "={{ $json.output.sentiment }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "urgency",
+              "value": "={{ $json.output.urgency }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "email_subject",
+              "value": "={{ $('Gmail Trigger').item.json.Subject }}",
+              "type": "string"
+            },
+            {
+              "id": "id-7",
+              "name": "email_from",
+              "value": "={{ $('Gmail Trigger').item.json.From }}",
+              "type": "string"
+            },
+            {
+              "id": "4fa09627-7615-4c50-8a88-17eb6dc26853",
+              "name": "To",
+              "value": "={{ $('Gmail Trigger').item.json.To }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "064249d9-bc4c-42d5-9fd2-3b5f7dd514e3",
+      "name": "Prepare Client Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "lead_name",
+              "value": "={{ $json.output.client_name }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "lead_source",
+              "value": "Email",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "summary",
+              "value": "={{ $json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "priority",
+              "value": "={{ $json.output.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "email_from",
+              "value": "={{ $json.email_from }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "status",
+              "value": "New",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "cf96622f-b723-4d1d-9936-a6b7ae4aefb2",
+      "name": "Prepare Sales Lead Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "supplier_name",
+              "value": "={{ $json.output.supplier_name }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "communication_summary",
+              "value": "={{ $json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "priority",
+              "value": "={{ $json.output.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "email_from",
+              "value": "={{ $json.email_from }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "date",
+              "value": "={{ $json.email_date }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "765aa2c8-8c65-4dd1-9b47-8e2ec0edd261",
+      "name": "Prepare Supplier Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "follow_up_subject",
+              "value": "={{ $json.email_subject }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "follow_up_date",
+              "value": "={{ $json.output.deadline || $now.plus(3, 'days').toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "priority",
+              "value": "={{ $json.output.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "summary",
+              "value": "={{ $json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "status",
+              "value": "Pending",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "dd8195ca-9fd8-464e-918d-993304e31f5d",
+      "name": "Prepare Follow-up Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appP2cUx5Y0gHzXlA",
+          "mode": "list",
+          "cachedResultName": "Client Query",
+          "cachedResultUrl": "https://airtable.com/appP2cUx5Y0gHzXlA"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblOJiP5o3ywuSXlN",
+          "mode": "list",
+          "cachedResultName": "Task Integration",
+          "cachedResultUrl": "https://airtable.com/appP2cUx5Y0gHzXlA/tblOJiP5o3ywuSXlN"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.name }}",
+            "Trello Card URL": "={{ $json.url }}",
+            "Trello Card ID": "={{ $json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Trello Card ID",
+              "displayName": "Trello Card ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Trello Card URL",
+              "displayName": "Trello Card URL",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Task Status",
+              "displayName": "Task Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Created",
+                  "value": "Created"
+                },
+                {
+                  "name": "Pending",
+                  "value": "Pending"
+                },
+                {
+                  "name": "Done",
+                  "value": "Done"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Related Supplier Communication",
+              "displayName": "Related Supplier Communication",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Related Client Query",
+              "displayName": "Related Client Query",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "581d5ae3-3ca2-4a5e-80bc-b474eb747045",
+      "name": "Store Task in Airtable",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        656,
+        0
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "JUcAnqeI8jqkMMOM",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appZX46NZur1bIemZ",
+          "mode": "list",
+          "cachedResultName": "Project",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl814OlfkMIlVDNz",
+          "mode": "list",
+          "cachedResultName": "Follow-ups",
+          "cachedResultUrl": "https://airtable.com/appZX46NZur1bIemZ/tbl814OlfkMIlVDNz"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Subject": "={{ $json.follow_up_subject }}",
+            "Follow-up Date": "={{ $json.follow_up_date }}",
+            "Priority": "={{ $json.priority }}",
+            "Summary": "={{ $json.summary }}",
+            "Status": "={{ $json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Follow-up Date",
+              "displayName": "Follow-up Date",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "d140984c-f4cf-40b3-a5ad-53749fcde10b",
+      "name": "Store Follow-up Reminder",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        224,
+        768
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "JUcAnqeI8jqkMMOM",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "<__PLACEHOLDER_VALUE__Your Email Address__>",
+        "subject": "=Follow-up Reminder: {{ $json.follow_up_subject }}",
+        "message": "=Hi,\n\nThis is a reminder to follow up on:\n\nSubject: {{ $json.follow_up_subject }}\nPriority: {{ $json.priority }}\nSummary: {{ $json.summary }}\n\nScheduled for: {{ $json.follow_up_date }}\n\nBest regards",
+        "options": {}
+      },
+      "id": "c12e68ba-7704-400e-aa00-601f029b16b1",
+      "name": "Send Follow-up Reminder",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        448,
+        768
+      ],
+      "webhookId": "318f7041-0f5f-4bde-a7ae-84398074f0bd",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Of9XieJEgDeYdxCb",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "email_from",
+              "value": "={{ $json.From }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "email_subject",
+              "value": "={{ $json.Subject }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "email_date",
+              "value": "={{ $json.internalDate }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "email_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "adaacea1-4e8c-40cd-8252-fca7b814d526",
+      "name": "Enrich Email Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -800,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8393e3e9-1ddb-4a75-9c10-0cd1383bb142",
+              "leftValue": "={{ $('Prepare Client Data').item.json.output.sentiment }}",
+              "rightValue": "negative",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "ff4cedfd-4714-45ca-a5d7-493493a13197",
+              "leftValue": "={{ $('Prepare Client Data').item.json.output.urgency }}",
+              "rightValue": "high",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        352
+      ],
+      "id": "c510084e-8b96-4327-94e1-285fb03fce6e",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the following client email and extract the required information. \n\nCRITICAL FORMATTING RULES:\n1. 'priority' MUST be exactly one of: [Low, Medium, High, Critical]. (First letter capitalized).\n2. 'sentiment' MUST be exactly one of: [Very Negative, Negative, Neutral, Positive, Very Positive].\n3. 'follow_up_required' MUST be exactly 'Yes' or 'No'.\n4. 'urgency' MUST be exactly [Low, Medium, High, Critical].\n\nCLIENT EMAIL:\n{{ $json.snippet }}\n\nExtract the following fields in JSON format:\n- client_name (if mentioned, otherwise \"N/A\")\n- summary (short 1-sentence summary of the issue)\n- priority\n- sentiment\n- urgency\n- email_subject (suggest a professional subject line)\n- suggested_reply (a professional apology and acknowledgement)\n- follow_up_required",
+        "options": {
+          "systemMessage": "You are a professional customer service expert. Write polite, empathetic draft replies to client inquiries.\n\nGuidelines:\n- Acknowledge their concern or question\n- Show empathy if the sentiment is negative\n- Provide a clear next step\n- Set expectations (e.g., \"We will respond within 24 hours\")\n- Keep tone warm and professional\n- Do not use placeholders\n\nReturn only the draft email text."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        352
+      ],
+      "id": "8db83899-62b1-4b3f-be56-130f1e32fdf2",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        976,
+        576
+      ],
+      "id": "17cefdee-7ad1-486d-b7a9-225c1d66596e",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Yhi0SaGX5Tiags3v",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Re: {{ $('Gmail Trigger').item.json.Subject }}",
+        "emailType": "html",
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1248,
+        352
+      ],
+      "id": "8f4f1b2e-d6ff-4ed8-a88e-192a34e56e05",
+      "name": "Create a draft",
+      "webhookId": "4a7577a3-8623-4a60-8502-ae7205bd8b3c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Of9XieJEgDeYdxCb",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Gmail Trigger').item.json.From }}",
+        "subject": "=Re: {{ $('Gmail Trigger').item.json.Subject }}",
+        "message": "=<p>Dear {{ $json.client_name || 'Valued Customer' }},</p>\n\n<p>Thank you for contacting us. We have received your inquiry and it has been logged in our system.</p>\n\n<p><strong>Reference Details:</strong></p>\n<ul>\n<li><strong>Subject:</strong> {{ $json.email_subject }}</li>\n<li><strong>Priority:</strong> {{ $json.priority }}</li>\n<li><strong>Status:</strong> In Progress</li>\n</ul>\n\n<p>Our team will review your inquiry and respond within 24-48 business hours. If your matter is urgent, please don't hesitate to call us directly.</p>\n\n<p>We appreciate your patience and look forward to assisting you.</p>\n\n<p>Best regards,<br>\nCustomer Service Team</p>",
+        "options": {}
+      },
+      "id": "3398069c-0a0c-4f97-9989-8ea07dec271c",
+      "name": "Send Confirmation Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        416,
+        208
+      ],
+      "webhookId": "ce4d1cee-6897-4a05-be78-6080456d6e2b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Of9XieJEgDeYdxCb",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $('Prepare Client Data').item.json.output.urgency }}",
+              "rightValue": "high",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "id-2",
+              "leftValue": "={{ $('Prepare Client Data').item.json.priority }}",
+              "rightValue": "high",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "17ac544f-8e0b-498b-b7bd-effe834cf480",
+      "name": "Check if Urgent",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        688,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Gmail Trigger').item.json.From }}",
+        "subject": "=🚨 URGENT: High Priority Client Inquiry - {{ $('ClientQuery').item.json.fields['Subject/Topic'] }}",
+        "message": "=<p><strong>⚠️ URGENT CLIENT INQUIRY ALERT</strong></p>\n\n<p>A high priority/urgency client inquiry has been received and requires immediate attention.</p>\n\n<p><strong>Client Details:</strong></p>\n<ul>\n<li><strong>From:</strong> {{ $json.email_from }}</li>\n<li><strong>Client Name:</strong> {{ $json.client_name || \"Unknown\" }}</li>\n<li><strong>Subject:</strong> {{ $json.email_subject }}</li>\n<li><strong>Priority:</strong> {{ $json.priority }}</li>\n<li><strong>Urgency:</strong> {{ $json.urgency }}</li>\n<li><strong>Sentiment:</strong> {{ $json.sentiment }}</li>\n</ul>\n\n<p><strong>Summary:</strong></p>\n<p>{{ $json.summary }}</p>\n\n<p><strong>Action Required:</strong> Please review and respond to this inquiry as soon as possible.</p>\n\n<p>A confirmation email has already been sent to the client.</p>",
+        "options": {}
+      },
+      "id": "a675a4f9-8fa1-4b9f-b4b7-aebf0c6d0722",
+      "name": "Send Urgent Alert",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        48
+      ],
+      "webhookId": "d2e4f4ed-b5a6-4bf0-8d81-dc034d458ef6",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Of9XieJEgDeYdxCb",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -576,
+        592
+      ],
+      "id": "47b4e544-f8dc-4de4-bafb-5a4af5e5e69d",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Yhi0SaGX5Tiags3v",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"category\": \"string\",\n  \"task_required\": \"string\",\n  \"deadline\": \"string\",\n  \"priority\": \"string\",\n  \"follow_up_required\": \"string\",\n  \"client_name\": \"string\",\n  \"supplier_name\": \"string\",\n  \"sentiment\": \"string\",\n  \"urgency\": \"string\",\n  \"summary\": \"string\",\n  \"suggested_reply\": \"string\"\n}",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -464,
+        624
+      ],
+      "id": "51bacb12-1735-4495-a04e-82fbc92c69a6",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        896
+      ],
+      "id": "c1295a73-d57e-4182-a8df-43471c5a5b44",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Yhi0SaGX5Tiags3v",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "listId": "69403ebfae967db394f12f9a",
+        "name": "Email Task Creation",
+        "description": "={{ $json.title }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "fbf7cbbc-f846-48a1-8ea9-fb0bcaeae0bf",
+      "name": "Create a card",
+      "credentials": {
+        "trelloApi": {
+          "id": "P2LMIpkxHZ89pTQk",
+          "name": "Trello account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Enrich Email Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Prepare Client Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Supplier Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Sales Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ActionItem",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Follow-up Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ActionItem": {
+      "main": [
+        [
+          {
+            "node": "Create a card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich Email Data": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Client Data": {
+      "main": [
+        [
+          {
+            "node": "ClientQuery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Sales Lead Data": {
+      "main": [
+        [
+          {
+            "node": "Create a record1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Supplier Data": {
+      "main": [
+        [
+          {
+            "node": "Create a record2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Follow-up Data": {
+      "main": [
+        [
+          {
+            "node": "Store Follow-up Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Follow-up Reminder": {
+      "main": [
+        [
+          {
+            "node": "Send Follow-up Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Summary Schedule": {
+      "main": [
+        [
+          {
+            "node": "Get Today's Tasks",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Pending Follow-ups",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Sales Leads",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Supplier Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Today's Tasks": {
+      "main": [
+        [
+          {
+            "node": "Combine All Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pending Follow-ups": {
+      "main": [
+        [
+          {
+            "node": "Combine All Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Get Sales Leads": {
+      "main": [
+        [
+          {
+            "node": "Combine All Data",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Get Supplier Updates": {
+      "main": [
+        [
+          {
+            "node": "Combine All Data",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Combine All Data": {
+      "main": [
+        [
+          {
+            "node": "Generate Daily Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Model for Summary": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Daily Summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Daily Summary": {
+      "main": [
+        [
+          {
+            "node": "Send Daily Summary Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Create a draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ClientQuery": {
+      "main": [
+        [
+          {
+            "node": "Send Confirmation Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Confirmation Email": {
+      "main": [
+        [
+          {
+            "node": "Check if Urgent",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Urgent": {
+      "main": [
+        [
+          {
+            "node": "Send Urgent Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a card": {
+      "main": [
+        [
+          {
+            "node": "Store Task in Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "9f5eea7e-7dc4-40cf-8a01-207fda9a42b4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "955544905455107055744b1aafa605e195d74cbe858b4fbfd0ecb2494fd756ac"
+  },
+  "id": "Zyz35ZQV1m3YXk7B",
+  "tags": []
+}
